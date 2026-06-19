@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Night Shift Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root { --bg:#09131e; --surface:#112233; --surface2:#1a3045; --teal:#1ab8a8; --teal-dim:#0d6e64; --orange:#f97316; --green:#22d38a; --red:#ef4444; --yellow:#fbbf24; --text:#e2eaf4; --text-dim:#7a9ab5; --border:rgba(26,184,168,0.18); --radius:14px; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:'Segoe UI',system-ui,sans-serif; min-height:100vh; }
+  nav { background:var(--surface); border-bottom:1px solid var(--border); padding:0 16px; display:flex; align-items:center; position:sticky; top:0; z-index:100; }
+  .nav-title { font-size:15px; font-weight:700; color:var(--teal); padding:14px 0; flex:1; }
+  .nav-title span { color:var(--text-dim); font-weight:400; font-size:11px; display:block; }
+  .nav-tabs { display:flex; gap:2px; }
+  .nav-tab { background:none; border:none; color:var(--text-dim); font-size:12px; padding:14px 12px; cursor:pointer; border-bottom:2px solid transparent; transition:all 0.2s; white-space:nowrap; }
+  .nav-tab.active { color:var(--teal); border-bottom-color:var(--teal); }
+  .logout-btn { background:none; border:1px solid var(--border); color:var(--text-dim); font-size:11px; padding:5px 10px; border-radius:8px; cursor:pointer; margin-left:8px; }
+  .page { display:none; padding:16px; max-width:600px; margin:0 auto; padding-top:20px; }
+  .page.active { display:block; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; margin-bottom:14px; }
+  .card-title { font-size:11px; font-weight:700; color:var(--teal); letter-spacing:1.5px; text-transform:uppercase; margin-bottom:14px; }
+  .stats-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px; }
+  .stat-box { background:var(--surface2); border-radius:12px; padding:14px; text-align:center; border:1px solid var(--border); }
+  .stat-val { font-size:28px; font-weight:800; color:var(--teal); line-height:1; }
+  .stat-label { font-size:10px; color:var(--text-dim); margin-top:4px; }
+  .ring-wrap { display:flex; justify-content:center; align-items:center; gap:20px; padding:8px 0 16px; }
+  .ring-info-row { display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:12px; color:var(--text-dim); }
+  .ring-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .habit-bar-row { display:flex; align-items:center; gap:8px; margin-bottom:10px; }
+  .habit-bar-icon { font-size:16px; width:24px; text-align:center; }
+  .habit-bar-info { flex:1; }
+  .habit-bar-label { font-size:11px; color:var(--text-dim); margin-bottom:3px; display:flex; justify-content:space-between; }
+  .habit-bar-track { height:6px; background:var(--surface2); border-radius:3px; overflow:hidden; }
+  .habit-bar-fill { height:100%; border-radius:3px; transition:width 0.5s ease; }
+  .chart-box { position:relative; height:200px; }
+  .week-row { display:flex; gap:6px; justify-content:center; margin:4px 0 12px; }
+  .week-day-col { display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .week-day-label { font-size:9px; color:var(--text-dim); }
+  .week-day-circle { width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:700; }
+  .checkin-date { text-align:center; margin-bottom:16px; }
+  .checkin-date h2 { font-size:20px; font-weight:700; }
+  .checkin-date p { font-size:12px; color:var(--text-dim); margin-top:2px; }
+  .habit-check-item { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid rgba(255,255,255,0.05); cursor:pointer; }
+  .habit-check-item:last-child { border-bottom:none; }
+  .habit-check-icon { font-size:20px; width:28px; text-align:center; flex-shrink:0; }
+  .habit-check-text { flex:1; }
+  .habit-check-name { font-size:13px; }
+  .habit-check-sub { font-size:11px; color:var(--text-dim); margin-top:1px; }
+  .habit-checkbox { width:26px; height:26px; border-radius:8px; border:2px solid var(--teal-dim); background:transparent; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s; font-size:14px; }
+  .habit-checkbox.checked { background:var(--green); border-color:var(--green); }
+  .notes-box { width:100%; background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:10px 12px; color:var(--text); font-size:13px; resize:vertical; min-height:70px; margin-top:12px; font-family:inherit; outline:none; }
+  .notes-box:focus { border-color:var(--teal); }
+  .submit-btn { width:100%; padding:14px; background:var(--teal); color:#fff; font-size:15px; font-weight:700; border:none; border-radius:12px; cursor:pointer; margin-top:16px; transition:opacity 0.2s; }
+  .submit-btn:hover { opacity:0.88; }
+  .already-done { text-align:center; padding:20px; }
+  .already-done .big { font-size:48px; }
+  .already-done h3 { font-size:18px; color:var(--green); margin:8px 0 4px; }
+  .already-done p { font-size:12px; color:var(--text-dim); }
+  .redo-btn { background:none; border:1px solid var(--border); color:var(--text-dim); font-size:12px; padding:8px 18px; border-radius:8px; cursor:pointer; margin-top:12px; }
+  .history-item { display:flex; align-items:center; gap:12px; padding:12px 0; border-bottom:1px solid rgba(255,255,255,0.05); }
+  .history-item:last-child { border-bottom:none; }
+  .history-date { font-size:12px; color:var(--text-dim); width:90px; flex-shrink:0; }
+  .history-dots { display:flex; gap:4px; flex:1; flex-wrap:wrap; }
+  .h-dot { width:10px; height:10px; border-radius:3px; }
+  .history-score { font-size:13px; font-weight:700; width:36px; text-align:right; flex-shrink:0; }
+  .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--green); color:#fff; font-size:13px; font-weight:600; padding:10px 22px; border-radius:40px; z-index:999; opacity:0; transition:opacity 0.3s; pointer-events:none; white-space:nowrap; }
+  .toast.show { opacity:1; }
+  .empty-msg { text-align:center; color:var(--text-dim); font-size:13px; padding:20px; }
+  .greeting { font-size:16px; font-weight:700; color:var(--text); margin-bottom:4px; }
+  .greeting span { color:var(--teal); }
+</style>
+</head>
+<body>
+<nav>
+  <div class="nav-title">🌙 Night Shift<span>Health Tracker</span></div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('dashboard',this)">Dashboard</button>
+    <button class="nav-tab" onclick="showPage('checkin',this)">Check-in</button>
+    <button class="nav-tab" onclick="showPage('history',this)">History</button>
+  </div>
+  <a href="/logout"><button class="logout-btn">Logout</button></a>
+</nav>
+
+<!-- DASHBOARD -->
+<div class="page active" id="page-dashboard">
+  <div class="greeting">Hello, <span>{{ user_name }}</span> 👋</div>
+  <div style="font-size:12px;color:var(--text-dim);margin-bottom:16px">Keep up your night shift routine!</div>
+  <div class="card">
+    <div class="card-title">This Week</div>
+    <div class="ring-wrap">
+      <canvas id="ringChart" width="120" height="120"></canvas>
+      <div id="ringInfo"></div>
+    </div>
+    <div class="week-row" id="weekRow"></div>
+  </div>
+  <div class="stats-grid">
+    <div class="stat-box"><div class="stat-val" id="statStreak">–</div><div class="stat-label">Day Streak 🔥</div></div>
+    <div class="stat-box"><div class="stat-val" id="statTotal">–</div><div class="stat-label">Days Logged</div></div>
+    <div class="stat-box"><div class="stat-val" id="statBest">–</div><div class="stat-label">Best Day</div></div>
+    <div class="stat-box"><div class="stat-val" id="statAvg">–</div><div class="stat-label">Avg Score</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Habit Consistency (Last 7 Days)</div>
+    <div id="habitBars"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Weekly Progress</div>
+    <div class="chart-box"><canvas id="weekChart"></canvas></div>
+  </div>
+</div>
+
+<!-- CHECK-IN -->
+<div class="page" id="page-checkin">
+  <div class="card">
+    <div class="checkin-date">
+      <h2 id="todayLabel"></h2>
+      <p id="todayDate"></p>
+    </div>
+    <div id="checkinBody"></div>
+  </div>
+</div>
+
+<!-- HISTORY -->
+<div class="page" id="page-history">
+  <div class="card">
+    <div class="card-title">Last 30 Days</div>
+    <div class="chart-box"><canvas id="monthChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Daily Log</div>
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const HABITS = [
+  { id:"water",    icon:"💧", name:"Drink 2.5–3L Water",      sub:"Throughout the day" },
+  { id:"sleep",    icon:"🌙", name:"Sleep 7–8 Hours",          sub:"6:30 AM – 2:00 PM" },
+  { id:"exercise", icon:"🏃", name:"15–20 min Exercise",       sub:"Walk, push-ups, squats" },
+  { id:"eggs",     icon:"🥚", name:"Eat 2 Eggs",               sub:"Main meal" },
+  { id:"fruit",    icon:"🍌", name:"Eat Fruit Daily",          sub:"Any fruit" },
+  { id:"brush",    icon:"🦷", name:"Brush Teeth Twice",        sub:"Morning & night" },
+  { id:"facewash", icon:"🫧", name:"Wash Face",                sub:"After waking & after work" },
+  { id:"posture",  icon:"🪑", name:"Good Posture at Work",     sub:"Sit straight during shift" },
+  { id:"stretch",  icon:"🤸", name:"Stretch Every 2 Hours",   sub:"Neck, shoulders, walk" },
+  { id:"feet",     icon:"🦶", name:"Wash Feet After Work",     sub:"Keep them dry" },
+  { id:"hairoil",  icon:"💆", name:"Hair Oil",                 sub:"1–2× per week" },
+  { id:"hairwash", icon:"🚿", name:"Hair Wash",                sub:"2–3× per week" },
+];
+const DAYS_SHORT = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const DAYS_FULL  = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+function last7Keys() {
+  const keys=[];
+  for(let i=6;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i);
+    keys.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`); }
+  return keys;
+}
+function scoreOf(e){ return e ? HABITS.filter(h=>e[h.id]).length : 0; }
+function pctOf(e){ return Math.round((scoreOf(e)/HABITS.length)*100); }
+function habitColor(p){ return p>=80?"#22d38a":p>=50?"#fbbf24":p>0?"#f97316":"#1a3045"; }
+function formatKey(k){
+  const [y,m,d]=k.split("-").map(Number);
+  return new Date(y,m-1,d).toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"});
+}
+function showToast(msg){ const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2500); }
+
+function showPage(id, btn) {
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  document.querySelectorAll(".nav-tab").forEach(t=>t.classList.remove("active"));
+  document.getElementById("page-"+id).classList.add("active");
+  btn.classList.add("active");
+  if(id==="dashboard") renderDashboard();
+  if(id==="checkin")   renderCheckin();
+  if(id==="history")   renderHistory();
+}
+
+// ── Dashboard ──
+let ringInst=null, weekInst=null;
+async function renderDashboard(){
+  const res  = await fetch("/api/stats");
+  const rows = await res.json();
+  const byKey = {};
+  rows.forEach(r => byKey[r.entry_date] = r);
+  const keys7 = last7Keys();
+
+  const allPcts = rows.map(r=>pctOf(r));
+  const best = allPcts.length ? Math.max(...allPcts) : 0;
+  const avg  = allPcts.length ? Math.round(allPcts.reduce((a,b)=>a+b,0)/allPcts.length) : 0;
+  document.getElementById("statTotal").textContent = rows.length;
+  document.getElementById("statBest").textContent  = best+"%";
+  document.getElementById("statAvg").textContent   = avg+"%";
+
+  let streak=0;
+  for(let i=0;;i++){
+    const d=new Date(); d.setDate(d.getDate()-i);
+    const k=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    if(byKey[k] && scoreOf(byKey[k])>0) streak++;
+    else break;
+  }
+  document.getElementById("statStreak").textContent = streak;
+
+  // Week row
+  const wr = document.getElementById("weekRow"); wr.innerHTML="";
+  keys7.forEach(k=>{
+    const d=new Date(k+"T00:00:00"); const pct=byKey[k]?pctOf(byKey[k]):-1;
+    const col=document.createElement("div"); col.className="week-day-col";
+    const circle=document.createElement("div"); circle.className="week-day-circle";
+    circle.style.background=pct>=0?habitColor(pct):"var(--surface2)";
+    circle.style.color=pct>=0?"#fff":"var(--text-dim)";
+    circle.textContent=pct>=0?pct+"%":"–";
+    const lbl=document.createElement("div"); lbl.className="week-day-label";
+    lbl.textContent=DAYS_SHORT[d.getDay()];
+    col.appendChild(circle); col.appendChild(lbl); wr.appendChild(col);
+  });
+
+  const weekPct = keys7.reduce((s,k)=>s+(byKey[k]?pctOf(byKey[k]):0),0)/7;
+  const rc = habitColor(weekPct);
+  const rCtx = document.getElementById("ringChart").getContext("2d");
+  if(ringInst) ringInst.destroy();
+  ringInst = new Chart(rCtx,{
+    type:"doughnut",
+    data:{ datasets:[{ data:[weekPct,100-weekPct], backgroundColor:[rc,"#1a3045"], borderWidth:0, cutout:"78%" }] },
+    options:{ plugins:{ legend:{display:false}, tooltip:{enabled:false} } },
+    plugins:[{ id:"ct", afterDraw(c){ const {ctx,chartArea:{width,height,left,top}}=c;
+      const cx=left+width/2, cy=top+height/2;
+      ctx.save(); ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.font="bold 22px Segoe UI"; ctx.fillStyle=rc; ctx.fillText(Math.round(weekPct)+"%",cx,cy-6);
+      ctx.font="10px Segoe UI"; ctx.fillStyle="#7a9ab5"; ctx.fillText("this week",cx,cy+12); ctx.restore();
+    }}]
+  });
+
+  const logged = keys7.filter(k=>byKey[k]).length;
+  document.getElementById("ringInfo").innerHTML=`
+    <div class="ring-info-row"><div class="ring-dot" style="background:#22d38a"></div><span>80%+ Great</span></div>
+    <div class="ring-info-row"><div class="ring-dot" style="background:#fbbf24"></div><span>50–79% Good</span></div>
+    <div class="ring-info-row"><div class="ring-dot" style="background:#f97316"></div><span>&lt;50% Keep going</span></div>
+    <div style="margin-top:10px;font-size:12px;color:var(--text-dim)">${logged}/7 days logged</div>`;
+
+  const bars=document.getElementById("habitBars"); bars.innerHTML="";
+  HABITS.forEach(h=>{
+    const cnt=keys7.filter(k=>byKey[k]&&byKey[k][h.id]).length;
+    const p=(cnt/7)*100; const c=habitColor(p);
+    bars.innerHTML+=`<div class="habit-bar-row">
+      <div class="habit-bar-icon">${h.icon}</div>
+      <div class="habit-bar-info">
+        <div class="habit-bar-label"><span>${h.name}</span><span style="color:${c};font-weight:700">${cnt}/7</span></div>
+        <div class="habit-bar-track"><div class="habit-bar-fill" style="width:${p}%;background:${c}"></div></div>
+      </div></div>`;
+  });
+
+  const wCtx=document.getElementById("weekChart").getContext("2d");
+  if(weekInst) weekInst.destroy();
+  weekInst=new Chart(wCtx,{
+    type:"bar",
+    data:{ labels:keys7.map(k=>{const d=new Date(k+"T00:00:00");return DAYS_SHORT[d.getDay()];}),
+      datasets:[{ data:keys7.map(k=>byKey[k]?pctOf(byKey[k]):0),
+        backgroundColor:keys7.map(k=>byKey[k]?habitColor(pctOf(byKey[k])):"#1a3045"),
+        borderRadius:6, borderSkipped:false }] },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{ y:{min:0,max:100,ticks:{color:"#7a9ab5",font:{size:10}},grid:{color:"rgba(255,255,255,0.05)"}},
+               x:{ticks:{color:"#7a9ab5",font:{size:10}},grid:{display:false}} } }
+  });
+}
+
+// ── Check-in ──
+let checkinState={};
+async function renderCheckin(){
+  const key=todayKey();
+  const res=await fetch(`/api/entry/${key}`);
+  const entry=await res.json();
+  const now=new Date();
+  document.getElementById("todayLabel").textContent=DAYS_FULL[now.getDay()];
+  document.getElementById("todayDate").textContent=now.toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"});
+  const body=document.getElementById("checkinBody");
+  if(entry.id && !window._redoing){
+    body.innerHTML=`<div class="already-done">
+      <div class="big">✅</div>
+      <h3>All done for today!</h3>
+      <p>You logged ${scoreOf(entry)}/${HABITS.length} habits</p>
+      ${entry.notes?`<p style="margin-top:8px;font-style:italic;color:var(--text-dim)">"${entry.notes}"</p>`:""}
+      <button class="redo-btn" onclick="window._redoing=true;renderCheckin()">Edit today's entry</button>
+    </div>`;
+    return;
+  }
+  checkinState = entry.id ? {...entry} : {};
+  window._redoing=false;
+  body.innerHTML=`<div id="habitList"></div>
+    <textarea class="notes-box" id="notesBox" placeholder="Any notes for today? (optional)">${entry.notes||""}</textarea>
+    <button class="submit-btn" onclick="submitCheckin()">Save Today's Check-in</button>`;
+  const list=document.getElementById("habitList");
+  HABITS.forEach(h=>{
+    const checked=!!checkinState[h.id];
+    const item=document.createElement("div");
+    item.className="habit-check-item";
+    item.onclick=()=>toggleHabit(h.id);
+    item.innerHTML=`<div class="habit-check-icon">${h.icon}</div>
+      <div class="habit-check-text"><div class="habit-check-name">${h.name}</div><div class="habit-check-sub">${h.sub}</div></div>
+      <div class="habit-checkbox ${checked?"checked":""}" id="cb-${h.id}">${checked?"✓":""}</div>`;
+    list.appendChild(item);
+  });
+}
+
+function toggleHabit(id){
+  checkinState[id]=!checkinState[id];
+  const cb=document.getElementById("cb-"+id);
+  if(checkinState[id]){cb.classList.add("checked");cb.textContent="✓";}
+  else{cb.classList.remove("checked");cb.textContent="";}
+}
+
+async function submitCheckin(){
+  const notes=document.getElementById("notesBox")?.value||"";
+  const body={...checkinState, notes};
+  HABITS.forEach(h=>{ body[h.id]=!!checkinState[h.id]; });
+  const res=await fetch(`/api/entry/${todayKey()}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const data=await res.json();
+  if(data.ok){ window._redoing=false; showToast(`✅ Saved! ${scoreOf(checkinState)}/${HABITS.length} habits`); renderCheckin(); }
+  else showToast("Error saving: "+data.error);
+}
+
+// ── History ──
+let monthInst=null;
+async function renderHistory(){
+  const res=await fetch("/api/history?days=30");
+  const rows=await res.json();
+  const byKey={}; rows.forEach(r=>byKey[r.entry_date]=r);
+  const last30=[];
+  for(let i=29;i>=0;i--){
+    const d=new Date(); d.setDate(d.getDate()-i);
+    const k=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+    last30.push({key:k,pct:byKey[k]?pctOf(byKey[k]):0});
+  }
+  const mCtx=document.getElementById("monthChart").getContext("2d");
+  if(monthInst) monthInst.destroy();
+  monthInst=new Chart(mCtx,{
+    type:"line",
+    data:{ labels:last30.map((_,i)=>i%5===0?last30[i].key.slice(5):""),
+      datasets:[{ data:last30.map(d=>d.pct), borderColor:"#1ab8a8",
+        backgroundColor:"rgba(26,184,168,0.08)", borderWidth:2,
+        pointRadius:3, pointBackgroundColor:last30.map(d=>habitColor(d.pct)),
+        fill:true, tension:0.35 }] },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{ y:{min:0,max:100,ticks:{color:"#7a9ab5",font:{size:10}},grid:{color:"rgba(255,255,255,0.05)"}},
+               x:{ticks:{color:"#7a9ab5",font:{size:9}},grid:{display:false}} } }
+  });
+
+  const list=document.getElementById("historyList");
+  if(!rows.length){ list.innerHTML=`<div class="empty-msg">No entries yet. Start your first check-in!</div>`; return; }
+  list.innerHTML=rows.map(r=>{
+    const p=pctOf(r); const c=habitColor(p);
+    const dots=HABITS.map(h=>`<div class="h-dot" title="${h.name}" style="background:${r[h.id]?c:"#1a3045"}"></div>`).join("");
+    const note=r.notes?`<div style="font-size:11px;color:var(--text-dim);margin-top:4px;font-style:italic">${r.notes}</div>`:"";
+    return `<div class="history-item" style="flex-wrap:wrap">
+      <div class="history-date">${formatKey(r.entry_date)}</div>
+      <div class="history-dots">${dots}</div>
+      <div class="history-score" style="color:${c}">${p}%</div>
+      ${note?`<div style="width:100%;padding-left:102px">${note}</div>`:""}
+    </div>`;
+  }).join("");
+}
+
+renderDashboard();
+renderCheckin();
+</script>
+</body>
+</html>
